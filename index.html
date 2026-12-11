@@ -111,12 +111,45 @@ const today=()=>new Date().toISOString().slice(0,10);
 $("date").value=today(); $("month").value=today().slice(0,7);
 function showLogin(msg=""){ $("loginView").classList.remove("hidden");$("appView").classList.add("hidden");$("loginMsg").textContent=msg; }
 function showApp(){ $("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("roleLabel").textContent=currentRole==="admin"?"Administrador — acesso completo":"Cooperador — somente consulta";$("adminActions").classList.toggle("hidden",currentRole!=="admin");$("formPanel").classList.add("hidden"); }
-async function login(){
-  if(!sb){showLogin("Configure a URL e a chave pública do Supabase no arquivo index.html. Veja o LEIA-ME.");return;}
-  const {data,error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});
-  if(error){$("loginMsg").textContent=error.message;return;}
-  currentUser=data.user; await loadRole();
+
+async function login() {
+  const msg = $("loginMsg");
+  msg.textContent = "Verificando acesso...";
+
+  try {
+    if (!sb) {
+      msg.textContent = "Conexão com Supabase não configurada.";
+      return;
+    }
+
+    const email = $("email").value.trim();
+    const password = $("password").value;
+
+    if (!email || !password) {
+      msg.textContent = "Informe e-mail e senha.";
+      return;
+    }
+
+    const { data, error } = await sb.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) {
+      msg.textContent = "Falha no login: " + error.message;
+      return;
+    }
+
+    currentUser = data.user;
+    msg.textContent = "Login realizado. Verificando permissões...";
+
+    await loadRole();
+
+  } catch (error) {
+    msg.textContent = "Erro inesperado: " + error.message;
+  }
 }
+
 async function loadRole(){
   const {data,error}=await sb.from("user_roles").select("role").eq("user_id",currentUser.id).single();
   if(error){await sb.auth.signOut();showLogin("Usuário sem perfil cadastrado. Peça ao administrador técnico para configurar o acesso.");return;}
