@@ -1,31 +1,26 @@
-# Livro Caixa — Cooperadores Paulinos (V1)
+LIVRO CAIXA — COOPERADORES PAULINOS | V1.1
 
-PWA responsivo para o Núcleo Rio de Janeiro e Niterói.
+Arquivos para a raiz do repositório GitHub Pages:
+- index.html
+- manifest.json
+- service-worker.js
+- icon-192.png
+- icon-512.png
+- familia-paulina.jpg
 
-## O que esta V1 inclui
-- Login individual com e-mail e senha (Supabase Auth).
-- Dois administradores possíveis e cooperadores em modo consulta.
-- Entradas, despesas e saldo inicial.
-- Data, histórico e valor; despesas exigem indicação de nota fiscal (sim/não).
-- Painel de totais, histórico completo e fechamento mensal.
-- Exportação da prestação mensal em PDF.
-- Ícones PWA na raiz do repositório.
+CONFIGURAÇÃO DO SUPABASE
+1. Faça backup do SQL e dos arquivos atuais antes de substituir.
+2. No Supabase > SQL Editor, execute supabase-schema.sql. O script preserva os lançamentos existentes, adiciona os tipos de correção, impede mais de um saldo inicial e cria perfil CONSULTA automaticamente para novos cadastros.
+3. O usuário administrador existente deve manter o papel admin. Confirme em public.user_roles que o e-mail/UUID da administradora está com role=admin.
+4. O cadastro público cria somente perfil viewer. Para promover alguém a administrador, use o SQL Editor e confirme a identidade do usuário.
+5. Configure a URL e a chave publishable do projeto Supabase nas constantes SUPABASE_URL e SUPABASE_ANON_KEY do index.html. Não use service_role/secret key no navegador.
 
-## Configuração necessária
-Esta entrega é a base funcional do aplicativo. Para autenticação e dados compartilhados na nuvem, é necessário conectar um projeto Supabase:
+REGRAS
+- Cooperadores se cadastram e consultam o histórico.
+- Somente administradores registram movimentos.
+- Lançamentos não podem ser editados nem apagados. Erros são corrigidos com novo lançamento de correção.
+- O saldo inicial é único (regra também protegida no banco).
+- Correções positivas/negativas são contabilizadas no saldo e no fechamento.
+- Ícones ficam na raiz do repositório, conforme padrão PWA.
 
-1. Crie um projeto no Supabase.
-2. No SQL Editor, execute `supabase-schema.sql`.
-3. Em Authentication > Users, crie os dois administradores e os usuários de consulta.
-4. Copie o Project URL e a chave `anon/public` do projeto.
-5. Em `index.html`, substitua `COLE_A_URL_DO_SEU_PROJETO` e `COLE_A_CHAVE_ANON_PUBLICA`.
-6. Copie o UUID de cada usuário criado e insira o papel correspondente na tabela `user_roles` (os exemplos estão no fim do SQL).
-7. Publique os arquivos em um repositório GitHub Pages ou hospedagem HTTPS.
-
-## Observações importantes
-- Não existe cadastro de participantes dentro do aplicativo; as contas são provisionadas pelo painel do Supabase.
-- A V1 preserva os lançamentos: não oferece edição/exclusão para evitar alterações silenciosas no histórico. Ajustes podem ser feitos numa versão posterior com trilha de auditoria.
-- O saldo inicial é lançado uma única vez pelo botão correspondente. Confira o valor antes de salvar.
-- O PDF é gerado no navegador e inclui resumo e movimentações do mês selecionado.
-- O uso offline permite carregar a estrutura já visitada, mas autenticação e gravações exigem internet.
-- Os ícones ficam na raiz do projeto: `icon-192.png` e `icon-512.png`.
+IMPORTANTE: depois de publicar, abra o site e atualize/recarregue. O service worker usa nova versão de cache para evitar servir a tela antiga.
