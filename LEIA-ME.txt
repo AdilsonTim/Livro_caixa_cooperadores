@@ -1,0 +1,31 @@
+# Livro Caixa — Cooperadores Paulinos (V1)
+
+PWA responsivo para o Núcleo Rio de Janeiro e Niterói.
+
+## O que esta V1 inclui
+- Login individual com e-mail e senha (Supabase Auth).
+- Dois administradores possíveis e cooperadores em modo consulta.
+- Entradas, despesas e saldo inicial.
+- Data, histórico e valor; despesas exigem indicação de nota fiscal (sim/não).
+- Painel de totais, histórico completo e fechamento mensal.
+- Exportação da prestação mensal em PDF.
+- Ícones PWA na raiz do repositório.
+
+## Configuração necessária
+Esta entrega é a base funcional do aplicativo. Para autenticação e dados compartilhados na nuvem, é necessário conectar um projeto Supabase:
+
+1. Crie um projeto no Supabase.
+2. No SQL Editor, execute `supabase-schema.sql`.
+3. Em Authentication > Users, crie os dois administradores e os usuários de consulta.
+4. Copie o Project URL e a chave `anon/public` do projeto.
+5. Em `index.html`, substitua `COLE_A_URL_DO_SEU_PROJETO` e `COLE_A_CHAVE_ANON_PUBLICA`.
+6. Copie o UUID de cada usuário criado e insira o papel correspondente na tabela `user_roles` (os exemplos estão no fim do SQL).
+7. Publique os arquivos em um repositório GitHub Pages ou hospedagem HTTPS.
+
+## Observações importantes
+- Não existe cadastro de participantes dentro do aplicativo; as contas são provisionadas pelo painel do Supabase.
+- A V1 preserva os lançamentos: não oferece edição/exclusão para evitar alterações silenciosas no histórico. Ajustes podem ser feitos numa versão posterior com trilha de auditoria.
+- O saldo inicial é lançado uma única vez pelo botão correspondente. Confira o valor antes de salvar.
+- O PDF é gerado no navegador e inclui resumo e movimentações do mês selecionado.
+- O uso offline permite carregar a estrutura já visitada, mas autenticação e gravações exigem internet.
+- Os ícones ficam na raiz do projeto: `icon-192.png` e `icon-512.png`.
