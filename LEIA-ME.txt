@@ -1,0 +1,12 @@
+LIVRO CAIXA — COOPERADORES PAULINOS — VERSÃO 2
+
+Acesso sem login e senha. Qualquer pessoa com o endereço pode consultar, registrar, editar e excluir movimentações.
+
+PUBLICAÇÃO
+1. Faça backup do repositório atual.
+2. Substitua os arquivos do repositório pelos arquivos desta pasta, todos na raiz.
+3. No Supabase > SQL Editor, execute supabase-schema.sql.
+4. Aguarde a publicação do GitHub Pages e atualize o aplicativo no celular.
+
+IMPORTANTE
+O SQL preserva os registros existentes na tabela transactions, mas habilita acesso público de leitura e escrita. Qualquer pessoa que acessar o aplicativo poderá alterar ou excluir os lançamentos. A chave publishable/anon no HTML é destinada a uso público; nunca coloque service_role/secret key no navegador.
