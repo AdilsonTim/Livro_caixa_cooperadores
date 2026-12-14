@@ -41,7 +41,7 @@
 </header>
 <main>
   <section id="appView">
-    <div class="toolbar"><div><strong id="welcome">Painel financeiro</strong><div class="muted">Acesso livre — Núcleo Rio de Janeiro e Niterói</div></div><div class="actions"><button class="btn light" id="pdfBtn">Exportar PDF</button></div></div>
+    <div class="toolbar"><div><strong id="welcome">Painel financeiro</strong><div class="muted">Acesso livre — Núcleo Rio de Janeiro e Niterói</div></div><div class="actions"><button class="btn light" id="pdfBtn">Exportar PDF</button><button class="btn light" id="exportDataBtn">Exportar dados</button><button class="btn light" id="importDataBtn">Importar dados</button><input id="importFile" type="file" accept=".json,application/json" class="hidden"></div></div>
     <div class="cards">
       <div class="card"><small>ENTRADAS</small><div class="amount green" id="totalIn">R$ 0,00</div></div>
       <div class="card"><small>SAÍDAS</small><div class="amount red" id="totalOut">R$ 0,00</div></div>
@@ -108,8 +108,40 @@ async function refresh(){const {data,error}=await sb.from("transactions").select
 async function deleteMovement(id){const r=rows.find(x=>String(x.id)===String(id));if(!r||!confirm(`Excluir este lançamento?\n${r.description} — ${money(r.amount)}`))return;const {error}=await sb.from("transactions").delete().eq("id",id);if(error){alert("Não foi possível excluir: "+error.message);return;}await refresh();}
 async function saveMovement(e){e.preventDefault();const kind=$("kind").value;if(kind==="opening"&&rows.some(r=>r.kind==="opening")&&!editingId){$("formMsg").textContent="O saldo inicial já foi registrado.";return;}const description=$("history").value.trim(),amount=Number($("value").value);if(!description||!Number.isFinite(amount)||amount<=0){$("formMsg").textContent="Informe histórico e valor válido.";return;}const item={kind,movement_date:$("date").value,description,amount,has_receipt:negative({kind})?$("receipt").value==="true":null};let result;if(editingId)result=await sb.from("transactions").update(item).eq("id",editingId);else result=await sb.from("transactions").insert(item);if(result.error){$("formMsg").textContent="Não foi possível salvar: "+result.error.message;return;}$("formPanel").classList.add("hidden");$("movementForm").reset();editingId=null;$("date").value=today();await refresh();}
 function monthly(){const m=$("month").value;if(!m)return;const before=rows.filter(r=>r.movement_date.slice(0,7)<m),cur=rows.filter(r=>r.movement_date.slice(0,7)===m),sum=(a,f)=>a.filter(f).reduce((s,r)=>s+Number(r.amount),0),prior=sum(before,positive)-sum(before,negative),entries=sum(cur,positive),expenses=sum(cur,negative),withReceipt=sum(cur,r=>negative(r)&&r.has_receipt),withoutReceipt=sum(cur,r=>negative(r)&&!r.has_receipt),final=prior+entries-expenses;const lines=[["Saldo anterior",money(prior)],["Entradas",money(entries)],["Saídas",money(expenses)],["Saldo final",money(final)],["Despesas com nota fiscal",money(withReceipt)],["Despesas sem nota fiscal",money(withoutReceipt)]];$("monthlyReport").innerHTML=lines.map(([a,b])=>`<div class="reportline"><span>${a}</span><strong>${b}</strong></div>`).join("");}
+function downloadJSON(data, filename){
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json;charset=utf-8"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function exportData(){
+  const {data,error}=await sb.from("transactions").select("*").order("movement_date",{ascending:true}).order("created_at",{ascending:true});
+  if(error){alert("Não foi possível exportar os dados: "+error.message);return;}
+  const backup={app:"Livro Caixa — Cooperadores Paulinos",format:"livro-caixa-backup",version:1,exported_at:new Date().toISOString(),record_count:data.length,transactions:data};
+  downloadJSON(backup,`livro-caixa-backup-${today()}.json`);
+  alert(`Backup exportado com sucesso! ${data.length} lançamento(s).`);
+}
+function validBackup(obj){
+  if(!obj||obj.format!=="livro-caixa-backup"||!Array.isArray(obj.transactions))return false;
+  const kinds=["entry","expense","opening","adjustment_entry","adjustment_expense"];
+  return obj.transactions.every(r=>r&&r.id!==undefined&&kinds.includes(r.kind)&&/^\\d{4}-\\d{2}-\\d{2}$/.test(r.movement_date)&&typeof r.description==="string"&&r.description.trim().length>0&&Number.isFinite(Number(r.amount))&&Number(r.amount)>0);
+}
+async function importData(file){
+  let backup;
+  try{backup=JSON.parse(await file.text());}catch{alert("O arquivo não é um JSON válido.");return;}
+  if(!validBackup(backup)){alert("Arquivo inválido ou incompatível. Selecione um backup exportado pelo Livro Caixa.");return;}
+  const items=backup.transactions.map(r=>({id:r.id,kind:r.kind,movement_date:r.movement_date,description:r.description,amount:Number(r.amount),has_receipt:r.has_receipt??null,created_by:r.created_by??null,...(r.created_at?{created_at:r.created_at}:{})}));
+  if(!confirm(`O arquivo contém ${items.length} lançamento(s). A importação atualizará os registros que tiverem o mesmo ID e acrescentará os demais, sem apagar lançamentos atuais. Deseja continuar?`))return;
+  for(let i=0;i<items.length;i+=100){
+    const batch=items.slice(i,i+100);
+    const {error}=await sb.from("transactions").upsert(batch,{onConflict:"id"});
+    if(error){alert(`Erro ao importar os dados (lote ${Math.floor(i/100)+1}): ${error.message}. Os lotes anteriores podem já ter sido importados.`);await refresh();return;}
+  }
+  await refresh();
+  alert(`Importação concluída! ${items.length} lançamento(s) processado(s).`);
+}
 async function exportPDF(){if(!window.jspdf){alert("Biblioteca de PDF não carregada.");return;}const m=$("month").value,doc=new window.jspdf.jsPDF(),selected=rows.filter(r=>r.movement_date.slice(0,7)===m).sort((a,b)=>a.movement_date.localeCompare(b.movement_date));doc.setFont("helvetica","bold");doc.setFontSize(15);doc.text("Livro Caixa — Cooperadores Paulinos",14,18);doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text("Núcleo Rio de Janeiro e Niterói",14,25);doc.text("Prestação de contas: "+m,14,32);let y=42;$("monthlyReport").innerText.split("\n").forEach(line=>{doc.text(line,14,y);y+=7});y+=5;doc.setFont("helvetica","bold");doc.text("Movimentações do mês",14,y);y+=8;doc.setFont("helvetica","normal");for(const r of selected){const line=`${fmtDate(r.movement_date)} | ${labels[r.kind]||"Movimentação"} | ${r.description} | ${money(r.amount)}${negative(r)?" | Nota fiscal: "+(r.has_receipt?"Sim":"Não"):""}`,wrapped=doc.splitTextToSize(line,180);if(y+wrapped.length*5>280){doc.addPage();y=18;}doc.text(wrapped,14,y);y+=wrapped.length*5+2;}doc.save(`prestacao-contas-${m}.pdf`);}
-$("newEntry").onclick=()=>showForm("entry");$("newExpense").onclick=()=>showForm("expense");$("openingBtn").onclick=()=>showForm("opening");$("adjustInBtn").onclick=()=>showForm("adjustment_entry");$("adjustOutBtn").onclick=()=>showForm("adjustment_expense");$("movementForm").onsubmit=saveMovement;$("cancelForm").onclick=()=>{$("formPanel").classList.add("hidden");editingId=null;};$("month").onchange=monthly;$("pdfBtn").onclick=exportPDF;
+$("newEntry").onclick=()=>showForm("entry");$("newExpense").onclick=()=>showForm("expense");$("openingBtn").onclick=()=>showForm("opening");$("adjustInBtn").onclick=()=>showForm("adjustment_entry");$("adjustOutBtn").onclick=()=>showForm("adjustment_expense");$("movementForm").onsubmit=saveMovement;$("cancelForm").onclick=()=>{$("formPanel").classList.add("hidden");editingId=null;};$("month").onchange=monthly;$("pdfBtn").onclick=exportPDF;$("exportDataBtn").onclick=exportData;$("importDataBtn").onclick=()=>$("importFile").click();$("importFile").onchange=async e=>{const file=e.target.files?.[0];if(file)await importData(file);e.target.value="";};
 refresh();
 </script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(console.error));}</script>
